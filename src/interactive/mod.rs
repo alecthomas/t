@@ -500,7 +500,7 @@ impl InteractiveMode {
             let mut ctx = interpreter::Context::new(Value::Array(input));
 
             if let Err(e) = interpreter::run(&ops, &mut ctx) {
-                return (ctx.into_value(), depth, Some(e.into()));
+                return (Value::Array(self.input.deep_copy()), depth, Some(e.into()));
             }
 
             let result = ctx.into_value();
@@ -566,4 +566,23 @@ fn parse_error_info(err: &anyhow::Error) -> (usize, String) {
 
     // Fallback for runtime errors or unexpected format
     (0, err_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::value::Level;
+
+    #[test]
+    fn try_execute_reports_runtime_error() {
+        let input = Array::from((vec![Value::Text("123".to_string())], Level::Line));
+        let mut mode =
+            InteractiveMode::new_with_config(input, false, false, CompileConfig::default());
+        mode.programme = "n@0".to_string();
+
+        let (value, _, error) = mode.try_execute(10);
+
+        assert_eq!(value.to_string(), "123");
+        assert_eq!(error.unwrap().to_string(), "cannot select from number");
+    }
 }
